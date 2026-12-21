@@ -40,7 +40,7 @@ export const GET = route(async (_req, { params }) => {
       assignments: r.assignments.map((a) => ({ id: a.id, team: a.team.name, priority: a.priority, targetDate: a.targetDate, notes: a.notes, status: a.status, by: a.assignedBy.name, at: a.createdAt, completedAt: a.completedAt })),
       damage: { count: r.damageReports.length, total: r.damageReports.reduce((s, d) => s + damageTotals(d.components, d.labourCost).total, 0) },
     },
-    teams,
+    teams, isAdmin: me.role === "ADMIN", departmentId: r.departmentId,
   };
 });
 

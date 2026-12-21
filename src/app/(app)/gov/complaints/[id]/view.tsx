@@ -17,7 +17,7 @@ type Detail = {
     history: { id: string; to: ReportStatus; comment: string | null; by: string; at: string }[]; updates: { id: string; kind: string; message: string | null; photoUrl: string | null; by: string; at: string }[];
     assignments: { id: string; team: string; priority: string; targetDate: string | null; notes: string | null; status: string; by: string; at: string }[]; damage: { count: number; total: number };
   };
-  teams: { id: string; name: string }[];
+  teams: { id: string; name: string }[]; isAdmin?: boolean; departmentId?: string | null;
 };
 
 export function ComplaintDetail({ id }: { id: string }) {
@@ -26,6 +26,8 @@ export function ComplaintDetail({ id }: { id: string }) {
   const { data, error, loading, reload } = useApi<Detail>(`/api/gov/reports/${id}`);
   const [modal, setModal] = useState<null | "reject" | "assign" | "resolve" | "note">(null);
   const [busy, setBusy] = useState(false);
+  const deps = useApi<{ items: { id: string; name: string; isActive: boolean }[] }>(data?.isAdmin ? "/api/admin/departments" : null);
+  const [depSel, setDepSel] = useState("");
   const [text, setText] = useState("");
   const [team, setTeam] = useState("");
   const [priority, setPriority] = useState("NORMAL");
@@ -41,6 +43,12 @@ export function ComplaintDetail({ id }: { id: string }) {
   async function act(body: object, ok: string) {
     setBusy(true);
     try { await api(`/api/gov/reports/${id}`, { method: "POST", json: body }); toast("success", ok); setModal(null); setText(""); reload(); }
+    catch (e) { toast("error", (e as Error).message); } finally { setBusy(false); }
+  }
+  async function route() {
+    if (!depSel) return;
+    setBusy(true);
+    try { await api(`/api/admin/reports/${id}`, { method: "PATCH", json: { departmentId: depSel } }); toast("success", "Routed to the department."); setDepSel(""); reload(); }
     catch (e) { toast("error", (e as Error).message); } finally { setBusy(false); }
   }
   async function photo(f: File) {
@@ -66,6 +74,14 @@ export function ComplaintDetail({ id }: { id: string }) {
             </div>
           )}
         </div>
+        {data.isAdmin && open && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-brand-50 p-3 text-sm">
+            <span className="font-semibold">Department:</span><span>{r.department ?? <b className="text-sev-high">not routed yet</b>}</span>
+            <select className="input !w-auto !py-1.5" value={depSel} onChange={(e) => setDepSel(e.target.value)} aria-label="Route to department"><option value="">{r.department ? "Move to…" : "Route to…"}</option>
+              {deps.data?.items.filter((d) => d.isActive && d.id !== data.departmentId).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+            <Button size="sm" disabled={!depSel} loading={busy} onClick={route}>Route</Button>
+          </div>
+        )}
         {r.rejectionReason && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-800"><b>Rejected:</b> {r.rejectionReason}</p>}
       </Card>
 
