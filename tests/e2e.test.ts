@@ -149,3 +149,18 @@ test("login rate limiting kicks in", async () => {
   for (let i = 0; i < 20; i++) last = (await c.json("/api/auth/login", "POST", { email: "nobody@roadsense.test", password: "x" })).status;
   assert.equal(last, 429);
 });
+
+test("admin can route a report to a department; only that department's officials then see it", async () => {
+  const admin = await as("admin@roadsense.test"), cit = await as("citizen@roadsense.test"), city = await as("gov@roadsense.test"), hw = await as("highways@roadsense.test");
+  const created = await cit.req("/api/reports", { method: "POST", body: reportForm({ latitude: 10.8000 + Math.random() * 0.02, longitude: 78.6700 + Math.random() * 0.02, force: true }) });
+  const id = created.body.report.id;
+  assert.equal((await hw.req(`/api/gov/reports/${id}`)).status, 404);
+  const deps = (await admin.req("/api/admin/departments")).body.items;
+  const hwDep = deps.find((d: any) => d.code === "HWD-TRY");
+  assert.equal((await admin.json(`/api/admin/reports/${id}`, "PATCH", { departmentId: "nope" })).status, 400);
+  assert.equal((await admin.json(`/api/admin/reports/${id}`, "PATCH", { departmentId: hwDep.id })).status, 200);
+  assert.equal((await hw.req(`/api/gov/reports/${id}`)).status, 200);
+  assert.equal((await city.req(`/api/gov/reports/${id}`)).status, 404);
+  assert.equal((await admin.req(`/api/gov/reports/${id}`)).body.isAdmin, true);
+  assert.equal((await cit.json(`/api/admin/reports/${id}`, "PATCH", { departmentId: hwDep.id })).status, 403);
+});
