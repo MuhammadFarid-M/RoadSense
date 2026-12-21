@@ -2,6 +2,7 @@
 import { ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "./ui";
+import { shrinkImage } from "@/lib/client";
 
 export type Picked = { file: File; preview: string };
 
@@ -14,7 +15,7 @@ export function ImageUploader({ files, onChange, max = 6, maxMb = 8, error, acce
   const live = useRef(files); live.current = files;
   useEffect(() => () => live.current.forEach((f) => URL.revokeObjectURL(f.preview)), []);
 
-  function add(list: FileList | null) {
+  async function add(list: FileList | null) {
     if (!list) return;
     setMsg("");
     const next = [...files];
@@ -22,7 +23,8 @@ export function ImageUploader({ files, onChange, max = 6, maxMb = 8, error, acce
       if (!accept.split(",").includes(f.type)) { setMsg(`"${f.name}" is not a supported image (JPG, PNG or WebP).`); continue; }
       if (f.size > maxMb * 1024 * 1024) { setMsg(`"${f.name}" is larger than ${maxMb} MB.`); continue; }
       if (next.length >= max) { setMsg(`You can add up to ${max} photos.`); break; }
-      next.push({ file: f, preview: URL.createObjectURL(f) });
+      const small = await shrinkImage(f);
+      next.push({ file: small, preview: URL.createObjectURL(small) });
     }
     onChange(next);
     if (ref.current) ref.current.value = "";

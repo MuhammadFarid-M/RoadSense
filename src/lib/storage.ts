@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
+import { put } from "@vercel/blob";
 import { ApiError } from "./api";
 
 export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR ?? "./uploads");
@@ -15,17 +16,32 @@ const PDF = { mime: "application/pdf", test: (b: Buffer) => b.subarray(0, 5).toS
 
 export const MIME_BY_EXT: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" };
 
-/** Validates by size and by magic bytes (never trusts client MIME/extension) and stores to disk. Returns a served URL. */
-export async function saveUpload(file: File, opts: { allowPdf?: boolean } = {}): Promise<{ url: string; name: string }> {
+async function checkFile(file: File, allowPdf: boolean) {
   if (file.size === 0) throw new ApiError(400, `"${file.name}" is empty.`);
   if (file.size > MAX_BYTES) throw new ApiError(413, `"${file.name}" is larger than ${MAX_BYTES / 1024 / 1024} MB.`);
   const buf = Buffer.from(await file.arrayBuffer());
   let ext: string | null = null;
   for (const [e, t] of Object.entries(IMAGE_TYPES)) if (t.test(buf)) ext = e;
-  if (!ext && opts.allowPdf && PDF.test(buf)) ext = "pdf";
-  if (!ext) throw new ApiError(415, `"${file.name}" is not a supported file. Allowed: JPG, PNG, WebP${opts.allowPdf ? ", PDF" : ""}.`);
-  await mkdir(UPLOAD_DIR, { recursive: true });
+  if (!ext && allowPdf && PDF.test(buf)) ext = "pdf";
+  if (!ext) throw new ApiError(415, `"${file.name}" is not a supported file. Allowed: JPG, PNG, WebP${allowPdf ? ", PDF" : ""}.`);
+  return { buf, ext };
+}
+
+/** Validates size and content (magic bytes; never trusts client MIME/extension) without storing. */
+export async function validateImage(file: File) { await checkFile(file, false); }
+
+/**
+ * Validates, then stores the file. With BLOB_READ_WRITE_TOKEN set (e.g. on Vercel) it goes to Vercel Blob
+ * (public, unguessable URL); otherwise to local disk (UPLOAD_DIR) and is served by /api/files/<key>.
+ */
+export async function saveUpload(file: File, opts: { allowPdf?: boolean } = {}): Promise<{ url: string; name: string }> {
+  const { buf, ext } = await checkFile(file, !!opts.allowPdf);
   const key = `${randomUUID()}.${ext}`;
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(`roadsense/${key}`, buf, { access: "public", contentType: MIME_BY_EXT[ext], addRandomSuffix: false });
+    return { url: blob.url, name: file.name.slice(0, 120) };
+  }
+  await mkdir(UPLOAD_DIR, { recursive: true });
   await writeFile(path.join(UPLOAD_DIR, key), buf);
   return { url: `/api/files/${key}`, name: file.name.slice(0, 120) };
 }

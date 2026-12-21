@@ -5,7 +5,7 @@ import { Button, Card, PageHeader, SeverityBadge, cx, useUi } from "@/components
 import { LocationPicker, type PickedLocation } from "@/components/LocationPicker";
 import { ReportForm, type DetectionPayload } from "@/components/ReportForm";
 import type { Picked } from "@/components/ImageUploader";
-import { api, useConfig } from "@/lib/client";
+import { api, shrinkImage, useConfig } from "@/lib/client";
 
 type Det = { bbox: { x: number; y: number; w: number; h: number }; confidence: number; label: string; widthCm: number | null; lengthCm: number | null; depthCm: number | null; severity: "HIGH" | "MEDIUM" | "LOW" | null };
 type Result =
@@ -47,8 +47,9 @@ export function DetectView() {
     c.getContext("2d")!.drawImage(v, 0, 0);
     c.toBlob((b) => { if (b) choose(new File([b], `capture-${Date.now()}.jpg`, { type: "image/jpeg" })); stopCam(); }, "image/jpeg", 0.9);
   }
-  function choose(f: File) {
-    if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) { toast("error", "Please choose a JPG, PNG or WebP image."); return; }
+  async function choose(original: File) {
+    const f = await shrinkImage(original);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(original.type) && !["image/jpeg", "image/png", "image/webp"].includes(f.type)) { toast("error", "Please choose a JPG, PNG or WebP image."); return; }
     if (f.size > (cfg?.maxUploadMb ?? 8) * 1024 * 1024) { toast("error", `Image is larger than ${cfg?.maxUploadMb ?? 8} MB.`); return; }
     setPicked({ file: f, preview: URL.createObjectURL(f) }); setResult(null); setReport(false);
   }
