@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ApiError, route } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
-import { saveUpload } from "@/lib/storage";
+import { validateImage } from "@/lib/storage";
 import { getSettings } from "@/lib/settings";
 import { classifyDepth, SEVERITY_META } from "@/lib/severity";
 import type { Severity } from "@prisma/client";
@@ -34,7 +34,7 @@ export const POST = route(async (req) => {
   if (!url) {
     return { mode: "demo", configured: false, message: "Detection is in demo mode: no AI model is configured, so this image was NOT analysed. You can still report the pothole manually." };
   }
-  const saved = await saveUpload(file); // validates type + size before it ever leaves the server
+  await validateImage(file); // validates type + size before it ever leaves the server
   const settings = await getSettings();
 
   let raw: unknown;
@@ -69,6 +69,6 @@ export const POST = route(async (req) => {
   return {
     mode: "live", configured: true, detected: items.length > 0, count: items.length, severity,
     severityNote: severity ? undefined : items.length ? "The model did not report depth/severity. Please choose a severity yourself." : undefined,
-    model, image, detections: items, imageUrl: saved.url,
+    model, image, detections: items,
   };
 }, { limit: 30, bucket: "detect" });

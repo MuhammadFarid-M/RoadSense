@@ -57,3 +57,10 @@ Seed data uses approximate sample coordinates for BHEL Road, Thillai Nagar, Cant
 4. Disks → add a disk mounted at `/var/data` (1 GB is plenty to start).
 5. Environment variables: `DATABASE_URL`, `SESSION_SECRET`, `UPLOAD_DIR=/var/data/uploads`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `NEXT_PUBLIC_MAP_CENTER_LAT/LNG/ZOOM`, plus any optional integrations from `.env.example`.
 6. Deploy, open the `onrender.com` URL, sign in as the admin, then create departments, repair teams and government accounts under Admin.
+
+## Deploying on Vercel (+ Neon Postgres + Vercel Blob)
+1. Import the repo; set **Application Preset: Next.js** (not "Services") and branch `main`. `vercel.json` already sets the install/build commands (migrate → bootstrap → build).
+2. Storage tab → **Create → Blob** → connect it to the project (adds `BLOB_READ_WRITE_TOKEN`). Uploaded photos are then stored in Blob.
+3. Environment variables: `DATABASE_URL` (Neon), `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `NEXT_PUBLIC_MAP_CENTER_LAT/LNG/ZOOM`.
+4. Photos are downscaled in the browser (≤1600 px) because Vercel limits request bodies to ~4.5 MB.
+5. The in-memory rate limiter is per serverless instance, so it's only a soft limit on Vercel; use Redis (e.g. Upstash) for strict limits.

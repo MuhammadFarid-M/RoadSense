@@ -12,9 +12,17 @@ import { UPLOAD_DIR, MIME_BY_EXT } from "@/lib/storage";
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 async function dataUri(url: string) {
-  const key = url.split("/").pop() ?? "";
-  if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(key)) return null;
-  try { return `data:${MIME_BY_EXT[key.split(".")[1]]};base64,${(await readFile(path.join(UPLOAD_DIR, key))).toString("base64")}`; } catch { return null; }
+  try {
+    if (/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//.test(url)) {
+      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      const type = r.headers.get("content-type") ?? "";
+      if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return null;
+      return `data:${type};base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`;
+    }
+    const key = url.split("/").pop() ?? "";
+    if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(key)) return null;
+    return `data:${MIME_BY_EXT[key.split(".")[1]]};base64,${(await readFile(path.join(UPLOAD_DIR, key))).toString("base64")}`;
+  } catch { return null; }
 }
 
 /** Self-contained, printable damage report (HTML with embedded photos). Use the browser's "Save as PDF" to get a PDF. */
