@@ -1,0 +1,429 @@
+// RoadSense database schema (PostgreSQL).
+// Coordinates are stored as double-precision lat/lng with composite indexes and
+// queried with a bounding box + haversine. To move to PostGIS later, add a
+// geography column to Location and keep these columns as the source of truth.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Severity {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ReportStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  VERIFIED
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum ConfirmationType {
+  STILL_EXISTS
+  REPAIRED
+}
+
+enum ImageKind {
+  REPORT
+  BEFORE
+  AFTER
+}
+
+enum VehicleType {
+  CAR
+  BIKE
+  SCOOTER
+  TRUCK
+  OTHER
+}
+
+enum DamageReportStatus {
+  SUBMITTED
+  ACKNOWLEDGED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum UpdateKind {
+  NOTE
+  BEFORE_PHOTO
+  AFTER_PHOTO
+  COMPLETION
+}
+
+enum NotificationType {
+  NEARBY_ALERT
+  REPORT_SUBMITTED
+  GOV_ACKNOWLEDGED
+  REPORT_VERIFIED
+  REPORT_REJECTED
+  REPAIR_ASSIGNED
+  REPAIR_IN_PROGRESS
+  REPAIR_COMPLETED
+  DAMAGE_UPDATE
+  NEW_COMPLAINT
+  SYSTEM
+}
+
+model Role {
+  id    Int    @id @default(autoincrement())
+  name  String @unique // CITIZEN | VEHICLE_OWNER | GOVERNMENT | ADMIN
+  label String
+  users User[]
+}
+
+model Department {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  code        String       @unique
+  email       String?
+  phone       String?
+  centerLat   Float
+  centerLng   Float
+  radiusKm    Float        @default(15)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  users       User[]
+  teams       RepairTeam[]
+  reports     PotholeReport[]
+}
+
+model RepairTeam {
+  id           String     @id @default(cuid())
+  name         String
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  isActive     Boolean    @default(true)
+  assignments  GovernmentAssignment[]
+
+  @@unique([departmentId, name])
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String
+  phone         String?
+  passwordHash  String
+  roleId        Int
+  role          Role     @relation(fields: [roleId], references: [id])
+  departmentId  String?
+  department    Department? @relation(fields: [departmentId], references: [id])
+  isActive      Boolean  @default(true)
+  emailAlerts   Boolean  @default(false)
+  alertRadiusM  Int      @default(250)
+  alertSound    Boolean  @default(true)
+  failedLogins  Int      @default(0)
+  lockedUntil   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  lastLoginAt   DateTime?
+
+  reports        PotholeReport[]
+  vehicles       VehicleDetail[]
+  damageReports  VehicleDamageReport[]
+  notifications  Notification[]
+  confirmations  CommunityConfirmation[]
+  auditLogs      AuditLog[]
+  alertHistory   AlertHistory[]
+  statusChanges  ReportStatusHistory[]
+  assignmentsMade GovernmentAssignment[]
+  repairUpdates  RepairUpdate[]
+
+  @@index([roleId])
+  @@index([departmentId])
+}
+
+model Location {
+  id        String   @id @default(cuid())
+  latitude  Float
+  longitude Float
+  address   String?
+  area      String?  // locality, e.g. "Thillai Nagar"
+  city      String?
+  createdAt DateTime @default(now())
+  reports   PotholeReport[]
+  damageReports VehicleDamageReport[]
+
+  @@index([latitude, longitude])
+  @@index([area])
+}
+
+model PotholeReport {
+  id               String       @id @default(cuid())
+  seq              Int          @unique @default(autoincrement())
+  code             String?      @unique // RS-2026-000124
+  reporterId       String
+  reporter         User         @relation(fields: [reporterId], references: [id])
+  locationId       String
+  location         Location     @relation(fields: [locationId], references: [id])
+  departmentId     String?
+  department       Department?  @relation(fields: [departmentId], references: [id])
+  severity         Severity
+  status           ReportStatus @default(SUBMITTED)
+  description      String
+  occurredAt       DateTime
+  notifyDepartment Boolean      @default(false)
+  isHidden         Boolean      @default(false) // moderation
+  hiddenReason     String?
+  rejectionReason  String?
+  verifiedAt       DateTime?
+  resolvedAt       DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  images        PotholeImage[]
+  detections    PotholeDetection[]
+  confirmations CommunityConfirmation[]
+  assignments   GovernmentAssignment[]
+  repairUpdates RepairUpdate[]
+  history       ReportStatusHistory[]
+  damageReports VehicleDamageReport[]
+  alerts        AlertHistory[]
+
+  @@index([status])
+  @@index([severity])
+  @@index([departmentId, status])
+  @@index([reporterId])
+  @@index([createdAt])
+  @@index([locationId])
+}
+
+model PotholeImage {
+  id           String        @id @default(cuid())
+  reportId     String
+  report       PotholeReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  url          String
+  kind         ImageKind     @default(REPORT)
+  uploadedById String?
+  createdAt    DateTime      @default(now())
+
+  @@index([reportId])
+}
+
+model PotholeDetection {
+  id          String        @id @default(cuid())
+  reportId    String?
+  report      PotholeReport? @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  userId      String?
+  modelName   String
+  modelVersion String?
+  imageWidth  Int?
+  imageHeight Int?
+  count       Int           @default(0)
+  maxConfidence Float?
+  severity    Severity?
+  detections  Json          // [{bbox,confidence,label,widthCm,lengthCm,depthCm,severity}]
+  createdAt   DateTime      @default(now())
+
+  @@index([reportId])
+}
+
+model CommunityConfirmation {
+  id        String           @id @default(cuid())
+  reportId  String
+  report    PotholeReport    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      ConfirmationType
+  createdAt DateTime         @default(now())
+
+  @@unique([reportId, userId, type])
+  @@index([reportId, type])
+}
+
+model ReportStatusHistory {
+  id         String        @id @default(cuid())
+  reportId   String
+  report     PotholeReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  fromStatus ReportStatus?
+  toStatus   ReportStatus
+  comment    String?
+  changedById String?
+  changedBy  User?         @relation(fields: [changedById], references: [id])
+  createdAt  DateTime      @default(now())
+
+  @@index([reportId, createdAt])
+}
+
+model GovernmentAssignment {
+  id           String           @id @default(cuid())
+  reportId     String
+  report       PotholeReport    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  teamId       String
+  team         RepairTeam       @relation(fields: [teamId], references: [id])
+  assignedById String
+  assignedBy   User             @relation(fields: [assignedById], references: [id])
+  priority     Priority         @default(NORMAL)
+  targetDate   DateTime?
+  notes        String?
+  status       AssignmentStatus @default(ACTIVE)
+  completedAt  DateTime?
+  createdAt    DateTime         @default(now())
+
+  @@index([reportId])
+  @@index([teamId, status])
+}
+
+model RepairUpdate {
+  id        String        @id @default(cuid())
+  reportId  String
+  report    PotholeReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User          @relation(fields: [authorId], references: [id])
+  kind      UpdateKind    @default(NOTE)
+  message   String?
+  photoUrl  String?
+  createdAt DateTime      @default(now())
+
+  @@index([reportId, createdAt])
+}
+
+model VehicleDetail {
+  id           String      @id @default(cuid())
+  ownerId      String
+  owner        User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  registration String
+  type         VehicleType
+  model        String
+  createdAt    DateTime    @default(now())
+  damageReports VehicleDamageReport[]
+
+  @@unique([ownerId, registration])
+}
+
+model VehicleDamageReport {
+  id          String             @id @default(cuid())
+  code        String             @unique // VD-2026-xxxxxx
+  ownerId     String
+  owner       User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  vehicleId   String
+  vehicle     VehicleDetail      @relation(fields: [vehicleId], references: [id])
+  potholeId   String?
+  pothole     PotholeReport?     @relation(fields: [potholeId], references: [id], onDelete: SetNull)
+  locationId  String
+  location    Location           @relation(fields: [locationId], references: [id])
+  incidentAt  DateTime
+  description String
+  howItHappened String?
+  status      DamageReportStatus @default(SUBMITTED)
+  govNote     String?
+  labourCost  Float              @default(0)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  components  DamageComponent[]
+  images      VehicleDamageImage[]
+  estimates   RepairEstimate[]
+
+  @@index([ownerId])
+  @@index([potholeId])
+}
+
+model VehicleDamageImage {
+  id       String              @id @default(cuid())
+  damageId String
+  damage   VehicleDamageReport @relation(fields: [damageId], references: [id], onDelete: Cascade)
+  url      String
+  createdAt DateTime           @default(now())
+
+  @@index([damageId])
+}
+
+model DamageComponent {
+  id              String              @id @default(cuid())
+  damageId        String
+  damage          VehicleDamageReport @relation(fields: [damageId], references: [id], onDelete: Cascade)
+  component       String // TYRES | WHEELS_RIMS | SUSPENSION | SHOCK_ABSORBERS | STEERING | UNDERCARRIAGE | OTHER
+  otherLabel      String?
+  action          String @default("REPAIR") // REPAIR | REPLACE: which of the two costs counts toward the total
+  repairCost      Float @default(0)
+  replacementCost Float @default(0)
+
+  @@index([damageId])
+}
+
+// Uploaded repair quotations / invoices. Amounts are owner-entered, not verified.
+model RepairEstimate {
+  id        String              @id @default(cuid())
+  damageId  String
+  damage    VehicleDamageReport @relation(fields: [damageId], references: [id], onDelete: Cascade)
+  kind      String              // QUOTATION | INVOICE
+  fileUrl   String
+  fileName  String
+  amount    Float?
+  createdAt DateTime            @default(now())
+
+  @@index([damageId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, isRead, createdAt])
+}
+
+model AlertHistory {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reportId   String
+  report     PotholeReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  distanceM  Int
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, reportId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entity     String
+  entityId   String?
+  details    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([entity, entityId])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
