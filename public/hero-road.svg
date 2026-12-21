@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice"><defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#092C50"/><stop offset="1" stop-color="#0759A8"/></linearGradient>
+<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25364a"/><stop offset="1" stop-color="#101a27"/></linearGradient></defs>
+<rect width="1200" height="420" fill="url(#g)"/>
+<polygon points="520,170 700,170 1200,420 0,420 " fill="url(#r)" opacity=".95"/>
+<polygon points="590,170 640,170 760,420 440,420" fill="#1b2a3c" opacity=".7"/>
+<g stroke="#f8d34a" stroke-width="7" stroke-linecap="round"><line x1="610" y1="180" x2="606" y2="205"/><line x1="607" y1="225" x2="600" y2="270"/><line x1="598" y1="300" x2="585" y2="370"/></g>
+<ellipse cx="470" cy="330" rx="95" ry="26" fill="#0a111b"/><ellipse cx="470" cy="335" rx="75" ry="17" fill="#04070b"/>
+<ellipse cx="800" cy="285" rx="55" ry="14" fill="#0a111b"/><ellipse cx="800" cy="288" rx="40" ry="9" fill="#04070b"/>
+<ellipse cx="650" cy="225" rx="26" ry="6" fill="#0a111b"/>
+<g stroke="#0a111b" stroke-width="2" fill="none" opacity=".8"><path d="M380 330 l-60 20 l-40 -5"/><path d="M560 336 l70 14 l60 -8"/><path d="M800 270 l50 -20 l50 5"/></g>
+<g fill="#ffffff" opacity=".07"><circle cx="150" cy="80" r="120"/><circle cx="1050" cy="60" r="150"/></g></svg>
