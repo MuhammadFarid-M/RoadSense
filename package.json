@@ -11,6 +11,7 @@
     "db:push": "prisma migrate deploy",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
+    "db:bootstrap": "tsx prisma/bootstrap.ts",
     "db:reset": "prisma migrate reset --force",
     "test": "tsx --test tests/*.test.ts"
   },

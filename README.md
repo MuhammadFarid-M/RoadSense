@@ -49,3 +49,11 @@ src/components     UI kit, map, forms, charts
 * Map region is configurable via `NEXT_PUBLIC_MAP_*`; departments define their own service areas.
 
 Seed data uses approximate sample coordinates for BHEL Road, Thillai Nagar, Cantonment, Srirangam etc. and placeholder illustrations instead of real photographs.
+
+## Deploying on Render (+ Neon Postgres)
+1. Create a Neon database and copy its **direct** (non-pooled) connection string.
+2. Render → New → Web Service → this repo, branch `main`, runtime Node. Instance type **Starter or higher** (persistent disks aren't available on Free).
+3. Build command: `npm install --include=dev && npx prisma migrate deploy && npm run db:bootstrap && npm run build` · Start command: `npm start`
+4. Disks → add a disk mounted at `/var/data` (1 GB is plenty to start).
+5. Environment variables: `DATABASE_URL`, `SESSION_SECRET`, `UPLOAD_DIR=/var/data/uploads`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `NEXT_PUBLIC_MAP_CENTER_LAT/LNG/ZOOM`, plus any optional integrations from `.env.example`.
+6. Deploy, open the `onrender.com` URL, sign in as the admin, then create departments, repair teams and government accounts under Admin.
