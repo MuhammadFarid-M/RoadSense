@@ -5,6 +5,8 @@ import { LogIn } from "lucide-react";
 import { Button, Field } from "@/components/ui";
 import { api } from "@/lib/client";
 
+const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true"; // set only on the separate demo deployment
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,15 +30,15 @@ export default function LoginPage() {
       <Field label="Password" required><input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
       <Button type="submit" size="lg" className="w-full" loading={busy} icon={<LogIn className="h-4 w-4" />}>Sign in</Button>
       <p className="text-center text-sm text-slate-500">New to RoadSense? <Link href="/register" className="font-semibold text-brand">Create an account</Link></p>
-      <details className="rounded-xl bg-brand-50 p-3 text-xs text-slate-600">
-        <summary className="cursor-pointer font-semibold text-brand">Demo accounts (seed data)</summary>
+      {DEMO && <details open className="rounded-xl bg-brand-50 p-3 text-xs text-slate-600">
+        <summary className="cursor-pointer font-semibold text-brand">Demo accounts (sample data) — click one to fill in</summary>
         <ul className="mt-2 space-y-1">
-          {[["Citizen", "citizen@roadsense.test"], ["Vehicle owner", "owner@roadsense.test"], ["Government", "gov@roadsense.test"], ["Administrator", "admin@roadsense.test"]].map(([r, e]) => (
+          {[["Citizen", "citizen@roadsense.test"], ["Vehicle owner", "owner@roadsense.test"], ["Government (City Corporation)", "gov@roadsense.test"], ["Government (Highways)", "highways@roadsense.test"], ["Administrator", "admin@roadsense.test"]].map(([r, e]) => (
             <li key={e}><button type="button" className="text-left hover:underline" onClick={() => { setEmail(e); setPassword("RoadSense@123"); }}><b>{r}</b> — {e}</button></li>
           ))}
           <li>Password: RoadSense@123</li>
         </ul>
-      </details>
+      </details>}
     </form>
   );
 }

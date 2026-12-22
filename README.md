@@ -64,3 +64,14 @@ Seed data uses approximate sample coordinates for BHEL Road, Thillai Nagar, Cant
 3. Environment variables: `DATABASE_URL` (Neon), `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `NEXT_PUBLIC_MAP_CENTER_LAT/LNG/ZOOM`.
 4. Photos are downscaled in the browser (≤1600 px) because Vercel limits request bodies to ~4.5 MB.
 5. The in-memory rate limiter is per serverless instance, so it's only a soft limit on Vercel; use Redis (e.g. Upstash) for strict limits.
+
+## Demo site (sample data for presentations)
+Run a **separate** deployment against a **separate** database so demo data never touches production.
+1. Neon → create a new branch/database (e.g. `demo`) and copy its connection string.
+2. Load it from your computer (the seed WIPES that database first):
+   ```bash
+   DATABASE_URL="<demo connection string>" npx prisma migrate deploy
+   DATABASE_URL="<demo connection string>" npm run db:seed
+   ```
+3. Create a second Vercel project from the same repo with `DATABASE_URL=<demo string>`, a new `SESSION_SECRET`, `NEXT_PUBLIC_DEMO_MODE=true` and the Blob token. Do **not** set `ADMIN_*`.
+4. Demo logins (password `RoadSense@123`): `citizen@`, `owner@`, `gov@`, `highways@`, `admin@` `roadsense.test`. Re-run the seed before a presentation to reset and refresh the sample dates.
